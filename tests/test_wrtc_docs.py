@@ -65,8 +65,8 @@ class TestWRTCDocumentation:
 
     def test_mint_address_length(self):
         """Verify mint address has correct length (32 bytes = ~43-44 base58 chars)."""
-        assert len(self.CANONICAL_MINT) == 43, (
-            f"Mint address must be 43 characters, got {len(self.CANONICAL_MINT)}"
+        assert len(self.CANONICAL_MINT) == 44, (
+            f"Mint address must be 44 characters, got {len(self.CANONICAL_MINT)}"
         )
 
     def test_mint_address_in_documentation(self, docs_content: str):
@@ -77,19 +77,63 @@ class TestWRTCDocumentation:
 
     def test_mint_address_consistency(self, docs_content: str):
         """Verify all mint addresses in docs match canonical."""
-        # Find all potential Solana mint addresses (base58, 32-44 chars)
+        # Known addresses that are not the wRTC token mint:
+        # - Pool IDs (DexScreener uses pool addresses, not mints)
+        # - Example addresses shown for educational purposes
+        # - Wallet addresses (for receiving tokens, not token mints)
+        KNOWN_NON_MINTS = {
+            "8CF2Q8nSCxRacDShbtF86XTSrYjueBMKmfdR3MLdnYzb",  # DexScreener pool address
+            "12TAdKXxcGf6oCv4rqDz2NkgxjyHq6HQKoxKZYGf5i4Y",  # Example of wrong mint in docs
+            "7nx8QmzxD1wKX7QJ1FVqT5hX9YvJxKqZb8yPoR3dL8mN",  # Example Solana wallet address in docs
+        }
+
+        # Find all potential Solana addresses (base58, 32-44 chars)
         mint_pattern = r'[123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz]{32,44}'
-        found_mints = set(re.findall(mint_pattern, docs_content))
-        
-        # Filter to likely mint addresses (43 chars is standard)
-        likely_mints = {m for m in found_mints if len(m) == 43}
-        
-        # All 43-char base58 strings should be the canonical mint
-        for mint in likely_mints:
-            assert mint == self.CANONICAL_MINT, (
-                f"Found non-canonical mint address: {mint}. "
-                f"All 43-char addresses should be {self.CANONICAL_MINT}"
+        found_addresses = set(re.findall(mint_pattern, docs_content))
+
+        # Solana mint addresses are typically 43-44 base58 characters (encoding 32 bytes)
+        likely_mints = {addr for addr in found_addresses if len(addr) in (43, 44)} - KNOWN_NON_MINTS
+
+        # All remaining 43-44 char addresses should be the canonical wRTC mint
+        for addr in likely_mints:
+            assert addr == self.CANONICAL_MINT, (
+                f"Found unexpected address '{addr}' that looks like a mint. "
+                f"If this is intentional (example/pool/wallet), add it to KNOWN_NON_MINTS. "
+                f"Otherwise, ensure only canonical mint '{self.CANONICAL_MINT}' appears."
             )
+
+    def test_known_non_mints_documented(self, docs_content: str):
+        """Verify that known non-mint addresses in docs are properly documented as examples."""
+        # The wrong mint example should be clearly marked as wrong
+        wrong_mint_example = "12TAdKXxcGf6oCv4rqDz2NkgxjyHq6HQKoxKZYGf5i4Y"
+        assert wrong_mint_example in docs_content, (
+            "Docs should include example of wrong mint for educational purposes"
+        )
+
+        # Check that wrong example is in a "Wrong" or error context
+        wrong_context_patterns = [
+            r'❌ Wrong:.*' + re.escape(wrong_mint_example),
+            r'Wrong:.*' + re.escape(wrong_mint_example),
+            r'incorrect.*' + re.escape(wrong_mint_example),
+        ]
+        found_in_wrong_context = any(
+            re.search(p, docs_content, re.IGNORECASE) for p in wrong_context_patterns
+        )
+        assert found_in_wrong_context, (
+            f"Wrong mint example '{wrong_mint_example}' should be clearly marked as incorrect/wrong"
+        )
+
+    def test_dexscreener_pool_vs_mint(self, docs_content: str):
+        """Verify DexScreener pool address is not confused with token mint."""
+        pool_address = "8CF2Q8nSCxRacDShbtF86XTSrYjueBMKmfdR3MLdnYzb"
+        # Pool address should appear in DexScreener URL context
+        assert f"dexscreener.com/solana/{pool_address}" in docs_content, (
+            "DexScreener pool address should be in DexScreener URL context"
+        )
+        # Pool address should NOT appear in Raydium swap URLs (which use mint)
+        assert f"outputMint={pool_address}" not in docs_content, (
+            f"Pool address '{pool_address}' should NOT be used as outputMint in swap URLs"
+        )
 
     # =========================================================================
     # Section 3: Required Sections Tests

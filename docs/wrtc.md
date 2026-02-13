@@ -280,6 +280,11 @@ Monitor the bridge UI for updates.
 
 1. Check your RustChain wallet balance
 ```bash
+# Standard request (recommended)
+curl -sS "https://50.28.86.131/wallet/balance?miner_id=YOUR_WALLET"
+
+# Only use -k if you encounter TLS certificate errors (self-signed certs)
+# Warning: -k disables TLS verification, use with caution
 curl -sk "https://50.28.86.131/wallet/balance?miner_id=YOUR_WALLET"
 ```
 2. Verify on [RustChain Explorer](https://rustchain.org/explorer)

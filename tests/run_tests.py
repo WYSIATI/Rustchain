@@ -89,16 +89,69 @@ def test_mint_address_in_documentation():
 def test_mint_address_consistency():
     """Verify all mint addresses in docs match canonical."""
     CANONICAL_MINT = "12TAdKXxcGf6oCv4rqDz2NkgxjyHq6HQKoxKZYGf5i4X"
+    # Known addresses that are not the wRTC token mint:
+    # - Pool IDs (DexScreener uses pool addresses, not mints)
+    # - Example addresses shown for educational purposes
+    # - Wallet addresses (for receiving tokens, not token mints)
+    KNOWN_NON_MINTS = {
+        "8CF2Q8nSCxRacDShbtF86XTSrYjueBMKmfdR3MLdnYzb",  # DexScreener pool address
+        "12TAdKXxcGf6oCv4rqDz2NkgxjyHq6HQKoxKZYGf5i4Y",  # Example of wrong mint in docs
+        "7nx8QmzxD1wKX7QJ1FVqT5hX9YvJxKqZb8yPoR3dL8mN",  # Example Solana wallet address in docs
+    }
     docs_path = Path("docs/wrtc.md")
     content = docs_path.read_text(encoding="utf-8")
-    
+
+    # Find all potential Solana addresses (base58, 32-44 chars)
     mint_pattern = r'[123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz]{32,44}'
-    found_mints = set(re.findall(mint_pattern, content))
-    likely_mints = {m for m in found_mints if len(m) == 43}
-    
-    for mint in likely_mints:
-        assert mint == CANONICAL_MINT, (
-            f"Found non-canonical mint address: {mint}"
+    found_addresses = set(re.findall(mint_pattern, content))
+
+    # Solana mint addresses are typically 43-44 base58 characters (encoding 32 bytes)
+    likely_mints = {addr for addr in found_addresses if len(addr) in (43, 44)} - KNOWN_NON_MINTS
+
+    # All remaining 43-44 char addresses should be the canonical wRTC mint
+    for addr in likely_mints:
+        assert addr == CANONICAL_MINT, (
+            f"Found unexpected address '{addr}' that looks like a mint. "
+            f"If this is intentional (example/pool/wallet), add it to KNOWN_NON_MINTS. "
+            f"Otherwise, ensure only canonical mint '{CANONICAL_MINT}' appears."
+        )
+
+
+def test_known_non_mints_documented():
+    """Verify that known non-mint addresses in docs are properly documented as examples."""
+    docs_path = Path("docs/wrtc.md")
+    content = docs_path.read_text(encoding="utf-8")
+
+    # The wrong mint example should be clearly marked as wrong
+    wrong_mint_example = "12TAdKXxcGf6oCv4rqDz2NkgxjyHq6HQKoxKZYGf5i4Y"
+    assert wrong_mint_example in content, (
+        "Docs should include example of wrong mint for educational purposes"
+    )
+
+    # Check that wrong example is in a "Wrong" or error context
+    wrong_indicator = "❌ Wrong:" in content or "Wrong:" in content
+    assert wrong_indicator, (
+        f"Wrong mint example '{wrong_mint_example}' should be clearly marked as incorrect"
+    )
+
+
+def test_curl_security():
+    """Verify curl commands use secure defaults and warn about -k flag."""
+    docs_path = Path("docs/wrtc.md")
+    content = docs_path.read_text(encoding="utf-8")
+
+    # Should recommend curl -sS (secure) as the default
+    assert 'curl -sS' in content, (
+        "Docs should recommend 'curl -sS' for secure API requests"
+    )
+
+    # Should have warning about -k flag if it's mentioned
+    if 'curl -sk' in content:
+        warning_present = (
+            "warning" in content.lower() and "-k" in content
+        ) or "disables TLS" in content.lower()
+        assert warning_present, (
+            "If 'curl -sk' is shown, there must be a warning about TLS verification being disabled"
         )
 
 
